@@ -1,5 +1,12 @@
 import { useState } from "react";
+import { AnimatePresence, useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 import { MdArrowOutward } from "react-icons/md";
+import { useInViewport } from "./hooks/useInViewport";
+import OceanTraceLab from "./labs/OceanTraceLab";
+import PlectrumDspLab from "./labs/PlectrumDspLab";
+import PrismRefractLab from "./labs/PrismRefractLab";
+import RadarSonarHud from "./labs/RadarSonarHud";
 import "./styles/Work.css";
 
 interface ProjectImage {
@@ -89,7 +96,7 @@ const allProjects: Project[] = [
     metrics: [
       "$30k ARR generated",
       "50+ UK property groups",
-      "Research: weeks to sub-minute",
+      "Research cut: weeks to <1 min",
     ],
     tech: ["Next.js", "TypeScript", "Scikit-Learn", "Python", "Automated ELT", "AWS Redshift"],
     images: [
@@ -140,26 +147,39 @@ const allProjects: Project[] = [
 
 const FlagshipCard = ({ project }: { project: Project }) => {
   const [activeImgIdx, setActiveImgIdx] = useState(0);
+  const shouldReduceMotion = useReducedMotion();
+  const { ref, isInView } = useInViewport<HTMLElement>({ rootMargin: "140px 0px" });
+
   const images = project.images || [];
   const currentImg = images[activeImgIdx];
 
   return (
-    <article className="flagship-card" id={project.id}>
+    <m.article
+      ref={ref}
+      layout={!shouldReduceMotion}
+      initial={shouldReduceMotion ? { opacity: 1 } : { opacity: 0, y: 14 }}
+      animate={{ opacity: 1, y: 0 }}
+      exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -10 }}
+      transition={{ duration: 0.24, ease: [0.16, 1, 0.3, 1] }}
+      className="flagship-card"
+      id={project.id}
+      data-paused={!isInView ? "true" : "false"}
+    >
       {/* Background Creative Animation: Pure Ocean Swell */}
       {project.id === "amber-ocean" && (
         <div className="ocean-wave-container" aria-hidden="true">
-          <div className="ocean-ambient-tide"></div>
+          <div className="ocean-ambient-tide" />
           <div className="ocean-svg-wrap">
             <svg className="ocean-wave-svg" viewBox="0 0 1440 320" preserveAspectRatio="none">
               <defs>
                 <linearGradient id="oceanBackGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.25" />
-                  <stop offset="60%" stopColor="var(--color-accent)" stopOpacity="0.10" />
+                  <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.22" />
+                  <stop offset="60%" stopColor="var(--color-accent)" stopOpacity="0.08" />
                   <stop offset="100%" stopColor="var(--color-paper)" stopOpacity="0" />
                 </linearGradient>
                 <linearGradient id="oceanFrontGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.35" />
-                  <stop offset="40%" stopColor="var(--color-accent)" stopOpacity="0.18" />
+                  <stop offset="0%" stopColor="var(--color-accent)" stopOpacity="0.30" />
+                  <stop offset="40%" stopColor="var(--color-accent)" stopOpacity="0.14" />
                   <stop offset="100%" stopColor="var(--color-paper)" stopOpacity="0" />
                 </linearGradient>
               </defs>
@@ -185,11 +205,11 @@ const FlagshipCard = ({ project }: { project: Project }) => {
             <span className="project-tag">{project.tag}</span>
             {project.id === "plectrum" && (
               <div className="audio-equalizer-badge" title="Real-time Audio DSP Engine" aria-label="Audio DSP Active">
-                <span className="eq-bar eq-bar-1"></span>
-                <span className="eq-bar eq-bar-2"></span>
-                <span className="eq-bar eq-bar-3"></span>
-                <span className="eq-bar eq-bar-4"></span>
-                <span className="eq-bar eq-bar-5"></span>
+                <span className="eq-bar eq-bar-1" />
+                <span className="eq-bar eq-bar-2" />
+                <span className="eq-bar eq-bar-3" />
+                <span className="eq-bar eq-bar-4" />
+                <span className="eq-bar eq-bar-5" />
               </div>
             )}
           </div>
@@ -233,7 +253,7 @@ const FlagshipCard = ({ project }: { project: Project }) => {
         <div className="metric-pills-row" aria-label="Verified Impact Metrics">
           {project.metrics.map((metric, i) => (
             <div className="metric-pill" key={i}>
-              <span className="pill-dot"></span>
+              <span className="pill-dot" />
               <span className="num">{metric}</span>
             </div>
           ))}
@@ -252,6 +272,11 @@ const FlagshipCard = ({ project }: { project: Project }) => {
             </div>
           )}
         </div>
+
+        {/* Interactive Mini-Lab */}
+        {project.id === "amber-ocean" && <OceanTraceLab />}
+        {project.id === "amber-prism" && <PrismRefractLab />}
+        {project.id === "plectrum" && <PlectrumDspLab isInView={isInView} />}
 
         <div className="project-footer">
           <div className="tech-chip-list">
@@ -283,9 +308,9 @@ const FlagshipCard = ({ project }: { project: Project }) => {
           <div className="browser-mockup">
             <div className="browser-bar">
               <div className="browser-dots">
-                <span className="dot dot-red"></span>
-                <span className="dot dot-yellow"></span>
-                <span className="dot dot-green"></span>
+                <span className="dot dot-red" />
+                <span className="dot dot-yellow" />
+                <span className="dot dot-green" />
               </div>
               <div className="browser-address">{currentImg.host}</div>
 
@@ -293,6 +318,7 @@ const FlagshipCard = ({ project }: { project: Project }) => {
                 <div className="browser-switcher">
                   {images.map((img, idx) => (
                     <button
+                      type="button"
                       key={idx}
                       className={`switch-tab ${activeImgIdx === idx ? "switch-tab-active" : ""}`}
                       onClick={() => setActiveImgIdx(idx)}
@@ -315,46 +341,49 @@ const FlagshipCard = ({ project }: { project: Project }) => {
             </div>
 
             <div className="browser-body">
-              <img
-                src={currentImg.src}
-                alt={`${project.title}, ${currentImg.label}`}
-                width={800}
-                height={500}
-                loading="lazy"
-                decoding="async"
-                className="media-img"
-              />
+              <AnimatePresence mode="wait">
+                <m.img
+                  key={currentImg.src}
+                  src={currentImg.src}
+                  alt={`${project.title}, ${currentImg.label}`}
+                  width={800}
+                  height={500}
+                  loading="lazy"
+                  decoding="async"
+                  className="media-img"
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
+                  animate={{ opacity: 1, scale: 1 }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, scale: 0.985 }}
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                />
+              </AnimatePresence>
 
-              {project.id === "amber-radar" && (
-                <div className="radar-sweep-overlay" aria-hidden="true">
-                  <div className="radar-screen">
-                    <div className="radar-ring radar-ring-1"></div>
-                    <div className="radar-ring radar-ring-2"></div>
-                    <div className="radar-crosshair-h"></div>
-                    <div className="radar-crosshair-v"></div>
-                    <div className="radar-sweep-beam"></div>
-                    <div className="radar-blip blip-1" title="Market Price Delta"></div>
-                    <div className="radar-blip blip-2" title="Student Housing Demand"></div>
-                  </div>
-                </div>
-              )}
+              {project.id === "amber-radar" && <RadarSonarHud paused={!isInView} />}
 
               {project.id === "amber-prism" && (
                 <div className="prism-ambient-overlay" aria-hidden="true">
-                  <div className="prism-light-sweep"></div>
-                  <div className="prism-caustic-pulse"></div>
+                  <div className="prism-light-sweep" />
+                  <div className="prism-caustic-pulse" />
                 </div>
               )}
             </div>
           </div>
         )}
       </div>
-    </article>
+    </m.article>
   );
 };
 
+const FILTER_TABS = [
+  { id: "all", label: `All Flagships (${allProjects.length})` },
+  { id: "ai", label: "Applied AI (3)" },
+  { id: "audio", label: "Audio DSP (1)" },
+] as const;
+
+type WorkFilter = (typeof FILTER_TABS)[number]["id"];
+
 const Work = () => {
-  const [selectedFilter, setSelectedFilter] = useState<string>("all");
+  const [selectedFilter, setSelectedFilter] = useState<WorkFilter>("all");
 
   const filteredProjects =
     selectedFilter === "all"
@@ -370,39 +399,43 @@ const Work = () => {
               Shipped Systems &amp; <span className="text-accent">Production AI</span>
             </h2>
             <p className="work-subtitle">
-              Curated showcase of deployed AI products, enterprise platforms, and native DSP software with verified production impact.
+              Production AI systems, commercial data products, and native audio software running in the wild.
             </p>
           </div>
 
           <div className="filter-tabs" role="tablist" aria-label="Project Categories">
-            <button
-              className={`filter-tab ${selectedFilter === "all" ? "filter-tab-active" : ""}`}
-              onClick={() => setSelectedFilter("all")}
-              data-cursor="disable"
-            >
-              All Flagships ({allProjects.length})
-            </button>
-            <button
-              className={`filter-tab ${selectedFilter === "ai" ? "filter-tab-active" : ""}`}
-              onClick={() => setSelectedFilter("ai")}
-              data-cursor="disable"
-            >
-              Applied AI (3)
-            </button>
-            <button
-              className={`filter-tab ${selectedFilter === "audio" ? "filter-tab-active" : ""}`}
-              onClick={() => setSelectedFilter("audio")}
-              data-cursor="disable"
-            >
-              Audio DSP (1)
-            </button>
+            {FILTER_TABS.map((tab) => {
+              const isActive = selectedFilter === tab.id;
+              return (
+                <button
+                  key={tab.id}
+                  type="button"
+                  role="tab"
+                  aria-selected={isActive}
+                  className={`filter-tab ${isActive ? "filter-tab-active" : ""}`}
+                  onClick={() => setSelectedFilter(tab.id)}
+                  data-cursor="disable"
+                >
+                  {isActive && (
+                    <m.span
+                      layoutId="work-filter-pill"
+                      className="filter-tab-pill"
+                      transition={{ type: "spring", stiffness: 360, damping: 32 }}
+                    />
+                  )}
+                  <span className="filter-tab-label">{tab.label}</span>
+                </button>
+              );
+            })}
           </div>
         </div>
 
         <div className="flagship-grid">
-          {filteredProjects.map((project) => (
-            <FlagshipCard project={project} key={project.id} />
-          ))}
+          <AnimatePresence mode="popLayout">
+            {filteredProjects.map((project) => (
+              <FlagshipCard project={project} key={project.id} />
+            ))}
+          </AnimatePresence>
         </div>
       </div>
     </section>

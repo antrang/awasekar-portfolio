@@ -1,8 +1,36 @@
-import { MdArrowOutward, MdDownload, MdEmail } from "react-icons/md";
+import { useEffect, useRef, useState } from "react";
+import { AnimatePresence, useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
+import { MdArrowOutward, MdCheck, MdContentCopy, MdDownload, MdEmail } from "react-icons/md";
 import { FaGithub, FaLinkedin } from "react-icons/fa";
+import { copyTextToClipboard } from "./utils/domHelpers";
 import "./styles/Contact.css";
 
+const COLOPHON_LINES = [
+  "ELT >>> ETL",
+  "Transform in warehouse > brittle staging",
+  "Zero-drama pipelines > 3am PagerDuty",
+] as const;
+
 const Contact = () => {
+  const [emailCopied, setEmailCopied] = useState(false);
+  const [eggIdx, setEggIdx] = useState(0);
+  const copyTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const shouldReduceMotion = useReducedMotion();
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    };
+  }, []);
+
+  const handleCopyEmail = async () => {
+    if (copyTimerRef.current) clearTimeout(copyTimerRef.current);
+    await copyTextToClipboard("work@awasekar.com");
+    setEmailCopied(true);
+    copyTimerRef.current = setTimeout(() => setEmailCopied(false), 2000);
+  };
+
   return (
     <footer className="contact-section" id="contact">
       <div className="section-container">
@@ -16,7 +44,7 @@ const Contact = () => {
               Data &amp; AI <span className="text-accent">Advisory</span>
             </h3>
             <p className="advisory-desc">
-              Selective technical consulting for startups and engineering teams looking to accelerate their data architecture and applied AI capabilities.
+              Hands-on technical advisory for startups and engineering teams building data pipelines, semantic layers, and applied AI systems.
             </p>
             <div className="advisory-points">
               <div className="adv-point">◈ 0-to-1 AI product prototyping &amp; architecture</div>
@@ -40,26 +68,37 @@ const Contact = () => {
               Let’s Build <span className="text-accent">Together</span>
             </h3>
             <p className="advisory-desc">
-              Open to high-impact opportunities in <strong>Applied AI Engineering</strong>, <strong>AI Product Engineering</strong>, and <strong>Forward-Deployed Engineering</strong>.
+              Exploring roles in <strong>Applied AI Engineering</strong>, <strong>AI Product Engineering</strong>, and <strong>Forward-Deployed Engineering</strong>.
             </p>
 
             <div className="contact-links-grid">
-              <a
-                href="mailto:work@awasekar.com"
-                className="contact-channel"
-                data-cursor="disable"
-                data-umami-event="Email Click"
-                data-umami-event-location="Contact Section"
-              >
-                <div className="channel-icon">
-                  <MdEmail />
-                </div>
-                <div className="channel-meta">
-                  <span className="channel-label">Email</span>
-                  <span className="channel-val">work@awasekar.com</span>
-                </div>
-                <MdArrowOutward className="channel-arrow" />
-              </a>
+              <div className="contact-channel contact-channel-split">
+                <a
+                  href="mailto:work@awasekar.com"
+                  className="channel-main-link"
+                  data-cursor="disable"
+                  data-umami-event="Email Click"
+                  data-umami-event-location="Contact Section"
+                >
+                  <div className="channel-icon">
+                    <MdEmail />
+                  </div>
+                  <div className="channel-meta">
+                    <span className="channel-label">Email</span>
+                    <span className="channel-val">work@awasekar.com</span>
+                  </div>
+                </a>
+                <button
+                  type="button"
+                  className={`channel-copy-btn ${emailCopied ? "is-copied" : ""}`}
+                  onClick={handleCopyEmail}
+                  aria-label={emailCopied ? "Copied email address" : "Copy work@awasekar.com"}
+                  title="Copy email address"
+                  data-cursor="disable"
+                >
+                  {emailCopied ? <MdCheck /> : <MdContentCopy />}
+                </button>
+              </div>
 
               <a
                 href="https://www.linkedin.com/in/awasekar/"
@@ -124,7 +163,7 @@ const Contact = () => {
           </div>
         </div>
 
-        {/* Colophon & Copyright without dot strings */}
+        {/* Colophon & Interactive Engineering Philosophy Toggle */}
         <div className="contact-colophon">
           <div className="colophon-left">
             <span>© {new Date().getFullYear()} Sourabh Awasekar</span>
@@ -134,9 +173,26 @@ const Contact = () => {
             <span>React 18 &amp; TypeScript</span>
           </div>
 
-          <div className="colophon-right">
-            <span>ELT &gt;&gt;&gt; ETL</span>
-          </div>
+          <button
+            type="button"
+            className="colophon-egg-btn"
+            onClick={() => setEggIdx((prev) => (prev + 1) % COLOPHON_LINES.length)}
+            title="Click to cycle engineering axiom"
+            data-cursor="disable"
+          >
+            <AnimatePresence mode="wait">
+              <m.span
+                key={eggIdx}
+                className="colophon-egg-text"
+                initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 2 }}
+                animate={{ opacity: 1, y: 0 }}
+                exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -2 }}
+                transition={{ duration: 0.16, ease: [0.22, 1, 0.36, 1] }}
+              >
+                {COLOPHON_LINES[eggIdx]}
+              </m.span>
+            </AnimatePresence>
+          </button>
         </div>
       </div>
     </footer>

@@ -35,7 +35,7 @@
 .filter-tabs {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 8px;
+  gap: 6px;
   padding: 6px;
   background: var(--surfaceCard);
   border: 1px solid var(--borderColor);
@@ -44,6 +44,7 @@
 }
 
 .filter-tab {
+  position: relative;
   font-family: var(--fontMono);
   font-size: var(--text-xs);
   letter-spacing: 0.04em;
@@ -53,21 +54,36 @@
   padding: 8px 16px;
   border-radius: 9999px;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: color 180ms var(--ease-out-quint), background-color 180ms var(--ease-out-quint);
   white-space: nowrap;
+  z-index: 1;
 }
 
-.filter-tab:hover {
-  color: var(--textPrimary);
-  background: rgba(255, 255, 255, 0.06);
+@media (hover: hover) and (pointer: fine) {
+  .filter-tab:hover {
+    color: var(--textPrimary);
+    background: rgba(255, 255, 255, 0.05);
+  }
 }
 
 .filter-tab-active,
 .filter-tab-active:hover {
-  background: var(--accentColor) !important;
-  color: var(--color-accent-ink) !important;
+  color: var(--color-accent-ink);
   font-weight: 600;
-  box-shadow: none;
+  background: transparent;
+}
+
+.filter-tab-pill {
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--accentColor);
+  z-index: -1;
+}
+
+.filter-tab-label {
+  position: relative;
+  z-index: 2;
 }
 
 /* Flagship Cards Container */
@@ -85,18 +101,28 @@
   border: 1px solid var(--borderColor);
   border-radius: 20px;
   overflow: hidden;
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(14px);
   position: relative;
-  transition: border-color 0.25s ease, transform 0.25s ease, box-shadow 0.25s ease;
+  transition: border-color 220ms var(--ease-out-quint), transform 220ms var(--ease-out-quint);
   min-height: 440px;
-  max-height: 540px;
   scroll-margin-top: 100px;
 }
 
-.flagship-card:hover {
-  border-color: var(--borderColorHover);
-  transform: translateY(-2px);
-  box-shadow: 0 16px 36px rgba(0, 0, 0, 0.5);
+@media (hover: hover) and (pointer: fine) {
+  .flagship-card:hover {
+    border-color: var(--borderColorHover);
+    transform: translateY(-2px);
+  }
+}
+
+/* Pause continuous background CSS animations when card is off-screen */
+.flagship-card[data-paused="true"] .ocean-ambient-tide,
+.flagship-card[data-paused="true"] .wave-layer-back,
+.flagship-card[data-paused="true"] .wave-layer-front,
+.flagship-card[data-paused="true"] .eq-bar,
+.flagship-card[data-paused="true"] .prism-light-sweep,
+.flagship-card[data-paused="true"] .prism-caustic-pulse {
+  animation-play-state: paused !important;
 }
 
 /* Background Creative Animation: Crashing Ocean Data Wave */
@@ -115,8 +141,7 @@
   left: 0;
   right: 0;
   height: 65%;
-  background: radial-gradient(ellipse 95% 75% at 50% 100%, rgba(45, 212, 191, 0.20), rgba(13, 148, 136, 0.08) 50%, transparent 80%);
-  animation: tidePulse 7s ease-in-out infinite alternate;
+  background: radial-gradient(ellipse 95% 75% at 50% 100%, rgba(45, 212, 191, 0.18), rgba(13, 148, 136, 0.06) 50%, transparent 80%);
 }
 
 .ocean-svg-wrap {
@@ -132,14 +157,20 @@
   height: 100%;
 }
 
-.wave-layer-back {
-  animation: waveRollBack 11s ease-in-out infinite alternate;
-  transform-origin: bottom center;
-}
+@media (prefers-reduced-motion: no-preference) {
+  .ocean-ambient-tide {
+    animation: tidePulse 7s ease-in-out infinite alternate;
+  }
 
-.wave-layer-front {
-  animation: waveRollFront 7s ease-in-out infinite alternate;
-  transform-origin: bottom center;
+  .wave-layer-back {
+    animation: waveRollBack 11s ease-in-out infinite alternate;
+    transform-origin: bottom center;
+  }
+
+  .wave-layer-front {
+    animation: waveRollFront 7s ease-in-out infinite alternate;
+    transform-origin: bottom center;
+  }
 }
 
 @keyframes waveRollBack {
@@ -228,13 +259,14 @@
   height: 22px;
   object-fit: contain;
   vertical-align: middle;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.45));
-  transition: transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: transform 200ms var(--ease-out-expo);
   flex-shrink: 0;
 }
 
-.project-title-link:hover .brand-badge-inline {
-  transform: scale(1.12);
+@media (hover: hover) and (pointer: fine) {
+  .project-title-link:hover .brand-badge-inline {
+    transform: scale(1.12);
+  }
 }
 
 .brand-ampersand {
@@ -246,7 +278,7 @@
 .project-title-link {
   color: inherit;
   text-decoration: none;
-  transition: color 0.2s ease;
+  transition: color 180ms var(--ease-out-quint);
 }
 
 .project-title-link:hover {
@@ -289,7 +321,6 @@
   height: 5px;
   border-radius: 50%;
   background: var(--accentColor);
-  box-shadow: 0 0 6px var(--accentColor);
 }
 
 /* Streamlined Architecture & Decision Box */
@@ -297,7 +328,7 @@
   display: flex;
   flex-direction: column;
   gap: 8px;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
   padding: 11px 13px;
   background: rgba(255, 255, 255, 0.02);
   border: 1px solid rgba(255, 255, 255, 0.05);
@@ -345,7 +376,13 @@
   width: 2.5px;
   background: var(--accentColor);
   border-radius: 1px;
-  animation: eqBounce 1.2s ease-in-out infinite alternate;
+  transform-origin: bottom center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .eq-bar {
+    animation: eqBounce 1.2s ease-in-out infinite alternate;
+  }
 }
 
 .eq-bar-1 { height: 40%; animation-delay: 0.1s; }
@@ -394,11 +431,13 @@
   font-family: var(--fontMono);
   font-size: var(--text-xs);
   color: var(--accentColor);
-  padding: 5px 12px;
+  padding: 6px 12px;
   border-radius: 9999px;
   background: var(--accentMuted);
   border: 1px solid var(--accentBorder);
-  transition: all 0.2s ease;
+  transition: background-color 180ms var(--ease-out-quint),
+              color 180ms var(--ease-out-quint),
+              transform 160ms var(--ease-out-quint);
   white-space: nowrap;
 }
 
@@ -423,7 +462,7 @@
 .browser-mockup {
   width: 100%;
   height: 100%;
-  max-height: 480px;
+  max-height: 490px;
   background: #090d16;
   border: 1px solid rgba(255, 255, 255, 0.1);
   border-radius: 12px;
@@ -503,7 +542,9 @@
   padding: 3px 8px;
   border-radius: 6px;
   cursor: pointer;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: color 160ms var(--ease-out-quint),
+              background-color 160ms var(--ease-out-quint),
+              border-color 160ms var(--ease-out-quint);
   white-space: nowrap;
 }
 
@@ -520,10 +561,9 @@
 }
 
 .switch-tab-active {
-  color: #ffffff !important;
-  background: rgba(255, 255, 255, 0.14) !important;
-  border-color: rgba(255, 255, 255, 0.12) !important;
-  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+  color: #ffffff;
+  background: rgba(255, 255, 255, 0.14);
+  border-color: rgba(255, 255, 255, 0.12);
   font-weight: 600;
 }
 
@@ -546,16 +586,16 @@
   object-fit: contain;
   display: block;
   border-radius: 6px;
-  transition: transform 0.25s ease;
+  transition: transform 240ms var(--ease-out-expo);
 }
 
-.browser-mockup:hover .media-img {
-  transform: scale(1.015);
+@media (hover: hover) and (pointer: fine) {
+  .browser-mockup:hover .media-img {
+    transform: scale(1.015);
+  }
 }
 
-/* =========================================================
-   Creative Visual Panel: amber-prism Refraction Ambient Overlay
-   ========================================================= */
+/* amber-prism Refraction Ambient Overlay (transform-based sweep) */
 .prism-ambient-overlay {
   position: absolute;
   inset: 0;
@@ -569,7 +609,7 @@
   position: absolute;
   top: 0;
   bottom: 0;
-  left: -35%;
+  left: 0;
   width: 32%;
   background: linear-gradient(
     90deg,
@@ -579,8 +619,7 @@
     rgba(255, 255, 255, 0.22) 80%,
     transparent 100%
   );
-  transform: skewX(-20deg);
-  animation: prismLightTravel 5s ease-in-out infinite;
+  transform: translateX(-140%) skewX(-20deg);
 }
 
 .prism-caustic-pulse {
@@ -592,28 +631,37 @@
   border-radius: 50%;
   background: radial-gradient(
     ellipse at center,
-    rgba(255, 255, 255, 0.32) 0%,
+    rgba(255, 255, 255, 0.28) 0%,
     rgba(45, 212, 191, 0.14) 50%,
     transparent 75%
   );
   filter: blur(5px);
-  animation: prismCausticBreathe 3.5s ease-in-out infinite alternate;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .prism-light-sweep {
+    animation: prismLightTravel 5.4s ease-in-out infinite;
+  }
+
+  .prism-caustic-pulse {
+    animation: prismCausticBreathe 3.5s ease-in-out infinite alternate;
+  }
 }
 
 @keyframes prismLightTravel {
   0%, 15% {
-    left: -35%;
+    transform: translateX(-140%) skewX(-20deg);
     opacity: 0;
   }
-  25% {
+  28% {
     opacity: 1;
   }
-  65% {
-    left: 110%;
+  68% {
+    transform: translateX(360%) skewX(-20deg);
     opacity: 0.75;
   }
-  75%, 100% {
-    left: 110%;
+  78%, 100% {
+    transform: translateX(360%) skewX(-20deg);
     opacity: 0;
   }
 }
@@ -629,105 +677,10 @@
   }
 }
 
-/* =========================================================
-   Creative Visual Panel: amber-radar 360° Sweep HUD
-   ========================================================= */
-.radar-sweep-overlay {
-  position: absolute;
-  inset: 0;
-  pointer-events: none;
-  background: rgba(5, 8, 16, 0.72);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  backdrop-filter: blur(2px);
-  z-index: 3;
-}
-
-.radar-screen {
-  width: 200px;
-  height: 200px;
-  border-radius: 50%;
-  border: 1px solid rgba(45, 212, 191, 0.28);
-  position: relative;
-  overflow: hidden;
-  background: radial-gradient(circle, rgba(45, 212, 191, 0.06) 0%, transparent 75%);
-  box-shadow: 0 0 20px rgba(0, 0, 0, 0.6);
-}
-
-.radar-ring {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  transform: translate(-50%, -50%);
-  border-radius: 50%;
-  border: 1px dashed rgba(45, 212, 191, 0.2);
-}
-
-.radar-ring-1 { width: 35%; height: 35%; }
-.radar-ring-2 { width: 68%; height: 68%; }
-
-.radar-crosshair-h {
-  position: absolute;
-  top: 50%;
-  left: 0;
-  width: 100%;
-  height: 1px;
-  background: rgba(45, 212, 191, 0.15);
-}
-
-.radar-crosshair-v {
-  position: absolute;
-  left: 50%;
-  top: 0;
-  height: 100%;
-  width: 1px;
-  background: rgba(45, 212, 191, 0.15);
-}
-
-.radar-sweep-beam {
-  position: absolute;
-  top: 50%;
-  left: 50%;
-  width: 50%;
-  height: 50%;
-  transform-origin: 0% 0%;
-  background: conic-gradient(from 0deg, rgba(45, 212, 191, 0.45) 0deg, rgba(45, 212, 191, 0.08) 45deg, transparent 90deg);
-  animation: radarRotate 4s linear infinite;
-  border-radius: 100% 0 0 0;
-}
-
-@keyframes radarRotate {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(360deg); }
-}
-
-.radar-blip {
-  position: absolute;
-  width: 5px;
-  height: 5px;
-  border-radius: 50%;
-  background: var(--signalEmerald);
-  box-shadow: 0 0 6px var(--signalEmerald);
-  animation: blipPing 2.2s ease-in-out infinite;
-}
-
-.blip-1 { top: 28%; left: 62%; animation-delay: 0.4s; }
-.blip-2 { top: 68%; left: 32%; animation-delay: 1.2s; }
-
-@keyframes blipPing {
-  0%, 100% { opacity: 0.25; transform: scale(0.8); }
-  50% { opacity: 1; transform: scale(1.3); }
-}
-
-/* =========================================================
-   Responsive & Mobile Optimization
-   ========================================================= */
+/* Responsive & Mobile Optimization */
 @media screen and (max-width: 960px) {
   .flagship-card {
     grid-template-columns: 1fr;
-    max-height: none;
     min-height: auto;
     border-radius: 18px;
   }
@@ -750,11 +703,6 @@
   .media-img {
     max-height: 250px;
     aspect-ratio: 16 / 10;
-  }
-
-  .radar-screen {
-    width: 160px;
-    height: 160px;
   }
 }
 
@@ -801,11 +749,22 @@
   .ocean-ambient-tide,
   .wave-layer-back,
   .wave-layer-front,
-  .radar-sweep-beam,
-  .radar-blip,
   .eq-bar,
   .prism-light-sweep,
   .prism-caustic-pulse {
     animation: none !important;
+  }
+
+  .browser-mockup:hover .media-img,
+  .flagship-card:hover,
+  .project-title-link:hover .brand-badge-inline {
+    transform: none;
+  }
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  .filter-tab,
+  .switch-tab {
+    min-height: 44px;
   }
 }

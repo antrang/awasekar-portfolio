@@ -4,17 +4,31 @@
   text-wrap: nowrap;
   overflow: hidden;
 }
+
 .hover-in {
   position: relative;
-  transition: 0.3s;
+  transition: transform 220ms var(--ease-out-quint), color 180ms var(--ease-out-quint);
 }
+
 .hover-in div {
   display: flex;
   position: absolute;
   top: 100%;
   left: 0;
 }
-.hover-link:hover .hover-in {
-  transform: translateY(-100%);
-  color: var(--accentColor);
+
+@media (hover: hover) and (pointer: fine) {
+  .hover-link:hover .hover-in {
+    transform: translateY(-100%);
+    color: var(--accentColor);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hover-in {
+    transition: color 160ms ease;
+  }
+  .hover-link:hover .hover-in {
+    transform: none;
+  }
 }

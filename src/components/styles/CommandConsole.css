@@ -1,0 +1,211 @@
+.console-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10001;
+  background: oklch(0% 0 0 / 0.68);
+  display: flex;
+  align-items: flex-start;
+  justify-content: center;
+  padding: min(14vh, 110px) 16px 16px;
+}
+
+.console-panel {
+  width: 100%;
+  max-width: 580px;
+  background: oklch(16% 0.02 260);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  box-shadow: 0 24px 60px rgba(0, 0, 0, 0.72);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+}
+
+.console-input-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--borderColor);
+}
+
+.console-search-icon {
+  font-size: 18px;
+  color: var(--accentColor);
+  flex-shrink: 0;
+}
+
+.console-input {
+  flex: 1;
+  min-width: 0;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: var(--textPrimary);
+  font-family: var(--fontMono);
+  font-size: var(--text-sm);
+}
+
+.console-input::placeholder {
+  color: var(--textMuted);
+}
+
+.console-close-btn {
+  width: 32px;
+  height: 32px;
+  border-radius: 8px;
+  border: 1px solid var(--borderColor);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--textMuted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
+.console-close-btn:hover {
+  color: var(--textPrimary);
+  border-color: var(--borderColorHover);
+}
+
+.console-stdout {
+  padding: 12px 16px;
+  background: rgba(45, 212, 191, 0.07);
+  border-bottom: 1px solid rgba(45, 212, 191, 0.2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.stdout-prefix {
+  font-family: var(--fontMono);
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--accentColor);
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.stdout-text {
+  font-family: var(--fontMono);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+  color: var(--textPrimary);
+}
+
+.console-list {
+  max-height: min(52vh, 360px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 6px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.console-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--textSecondary);
+  text-align: left;
+  cursor: pointer;
+  min-height: 42px;
+}
+
+.console-item.is-selected {
+  background: rgba(45, 212, 191, 0.1);
+  border-color: rgba(45, 212, 191, 0.24);
+  color: var(--textPrimary);
+}
+
+.console-item-icon {
+  color: var(--accentColor);
+  font-size: 16px;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.console-item-group {
+  font-family: var(--fontMono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--textMuted);
+  min-width: 68px;
+  flex-shrink: 0;
+}
+
+.console-item-label {
+  flex: 1;
+  min-width: 0;
+  font-size: var(--text-xs);
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.console-item-hint {
+  font-family: var(--fontMono);
+  font-size: 10px;
+  color: var(--accentColor);
+  background: rgba(45, 212, 191, 0.08);
+  padding: 2px 7px;
+  border-radius: 5px;
+  flex-shrink: 0;
+}
+
+.console-empty {
+  padding: 20px 14px;
+  font-size: var(--text-xs);
+  color: var(--textMuted);
+  text-align: center;
+}
+
+.console-empty code {
+  font-family: var(--fontMono);
+  color: var(--accentColor);
+}
+
+.console-footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 16px;
+  padding: 8px 14px;
+  border-top: 1px solid var(--borderColor);
+  font-family: var(--fontMono);
+  font-size: 11px;
+  color: var(--textMuted);
+}
+
+@media (max-width: 640px) {
+  .console-overlay {
+    padding: 12px;
+  }
+
+  .console-item-group {
+    display: none;
+  }
+
+  .console-footer {
+    display: none;
+  }
+}
+
+@media (pointer: coarse), (max-width: 768px) {
+  .console-close-btn {
+    min-width: 44px;
+    min-height: 44px;
+  }
+
+  .console-item {
+    min-height: 44px;
+  }
+}

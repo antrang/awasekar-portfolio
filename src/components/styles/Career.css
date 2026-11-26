@@ -37,28 +37,37 @@
   position: relative;
 }
 
+.milestone-slot {
+  display: flex;
+  flex-direction: column;
+}
+
 .timeline-milestone-btn {
+  width: 100%;
   display: flex;
   align-items: flex-start;
   gap: 20px;
   background: transparent;
-  border: none;
+  border: 1px solid transparent;
   padding: 16px 20px;
   border-radius: 14px;
   text-align: left;
   cursor: pointer;
-  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: background-color 180ms var(--ease-out-quint),
+              border-color 180ms var(--ease-out-quint);
   position: relative;
 }
 
-.timeline-milestone-btn:hover {
-  background: rgba(255, 255, 255, 0.03);
+@media (hover: hover) and (pointer: fine) {
+  .timeline-milestone-btn:hover {
+    background: rgba(255, 255, 255, 0.03);
+  }
 }
 
 .timeline-milestone-btn.active-milestone {
   background: var(--surfaceCard);
-  border: 1px solid var(--borderColor);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+  border-color: var(--borderColor);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.35);
 }
 
 .milestone-indicator {
@@ -71,21 +80,25 @@
 }
 
 .milestone-dot {
-  width: 10px;
-  height: 10px;
+  width: 12px;
+  height: 12px;
   border-radius: 50%;
   border: 2px solid var(--borderColor);
   background: var(--surfaceColor);
-  transition: all 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: border-color 200ms var(--ease-out-quint);
   z-index: 2;
   position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
 }
 
-.active-milestone .milestone-dot {
-  border-color: var(--accentColor);
+.milestone-dot-active {
+  position: absolute;
+  inset: -2px;
+  border-radius: 50%;
   background: var(--accentColor);
   box-shadow: 0 0 12px var(--accentColor);
-  transform: scale(1.15);
 }
 
 .milestone-line {
@@ -95,15 +108,14 @@
   background: rgba(255, 255, 255, 0.08);
   margin-top: 6px;
   border-radius: 2px;
-  transition: all 0.3s ease;
+  transition: background-color 220ms var(--ease-out-quint);
 }
 
 .active-milestone .milestone-line {
   background: linear-gradient(180deg, var(--accentColor) 0%, rgba(45, 212, 191, 0.25) 100%);
-  box-shadow: 0 0 8px rgba(45, 212, 191, 0.4);
 }
 
-.timeline-milestone-btn:last-child .milestone-line {
+.milestone-slot:last-child .milestone-line {
   display: none;
 }
 
@@ -112,6 +124,7 @@
   flex-direction: column;
   gap: 4px;
   flex-grow: 1;
+  min-width: 0;
 }
 
 .milestone-company-wrap {
@@ -145,10 +158,33 @@
   color: var(--textSecondary);
 }
 
+.milestone-bottom-meta {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin-top: 2px;
+}
+
 .milestone-period {
   font-family: var(--fontMono);
   font-size: var(--text-xs);
   color: var(--textMuted);
+}
+
+.milestone-thread-tag {
+  font-family: var(--fontMono);
+  font-size: 11px;
+  color: var(--accentColor);
+  background: rgba(45, 212, 191, 0.08);
+  border: 1px solid rgba(45, 212, 191, 0.2);
+  padding: 1px 7px;
+  border-radius: 9999px;
+}
+
+/* Mobile Accordion Slot (hidden on desktop) */
+.milestone-mobile-accordion {
+  display: none;
 }
 
 /* Detail Inspector Panel */
@@ -162,8 +198,22 @@
   background: var(--surfaceCard);
   border: 1px solid var(--borderColor);
   border-radius: 24px;
-  backdrop-filter: blur(16px);
+  backdrop-filter: blur(14px);
   box-shadow: 0 16px 36px rgba(0, 0, 0, 0.4);
+}
+
+.panel-thread-pill {
+  display: inline-block;
+  font-family: var(--fontMono);
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: var(--accentColor);
+  background: var(--accentMuted);
+  border: 1px solid var(--accentBorder);
+  padding: 3px 10px;
+  border-radius: 9999px;
+  margin-bottom: 10px;
 }
 
 .panel-role {
@@ -248,9 +298,9 @@
 
 .panel-takeaway {
   padding: 16px 20px;
-  background: rgba(45, 212, 191, 0.04);
-  border-left: 3px solid var(--accentColor);
-  border-radius: 0 12px 12px 0;
+  background: rgba(45, 212, 191, 0.05);
+  border: 1px solid rgba(45, 212, 191, 0.22);
+  border-radius: 12px;
   margin-bottom: 24px;
 }
 
@@ -296,20 +346,58 @@
   border-radius: 6px;
 }
 
-/* Responsive */
+/* Responsive Inline Mobile Accordion */
 @media screen and (max-width: 960px) {
   .career-layout {
     grid-template-columns: 1fr;
-    gap: 30px;
+    gap: 12px;
   }
 
   .career-detail-panel {
-    position: static;
+    display: none;
+  }
+
+  .milestone-mobile-accordion {
+    display: grid;
+    grid-template-rows: 0fr;
+    opacity: 0;
+    transition: grid-template-rows 280ms var(--ease-out-expo),
+                opacity 220ms var(--ease-out-quint);
+  }
+
+  .milestone-slot.is-open .milestone-mobile-accordion {
+    grid-template-rows: 1fr;
+    opacity: 1;
+    margin-bottom: 8px;
+  }
+
+  .milestone-mobile-accordion-inner {
+    overflow: hidden;
+  }
+
+  .mobile-panel-card {
+    margin: 8px 0 6px 30px;
+    padding: 20px;
+    background: var(--surfaceCard);
+    border: 1px solid var(--borderColor);
+    border-radius: 16px;
   }
 }
 
 @media screen and (max-width: 640px) {
-  .panel-inner {
-    padding: 22px;
+  .timeline-milestone-btn {
+    padding: 14px;
+    gap: 14px;
+  }
+
+  .mobile-panel-card {
+    margin-left: 14px;
+    padding: 18px 16px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .milestone-mobile-accordion {
+    transition: opacity 160ms ease;
   }
 }

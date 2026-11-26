@@ -1,4 +1,6 @@
 import { useState } from "react";
+import { AnimatePresence, useReducedMotion } from "motion/react";
+import * as m from "motion/react-m";
 import { MdCheckCircle, MdLocationOn } from "react-icons/md";
 import "./styles/Career.css";
 
@@ -8,6 +10,7 @@ interface CareerItem {
   company: string;
   location: string;
   period: string;
+  thread: string;
   statusBadge?: string;
   summary: string;
   achievements: string[];
@@ -22,6 +25,7 @@ const careerHistory: CareerItem[] = [
     company: "amber",
     location: "Pune, India",
     period: "May 2025 to Present",
+    thread: "Semantic AI Systems",
     statusBadge: "Current Leadership",
     summary:
       "Leading data intelligence and architecting production AI data products across ed-tech housing operations and commercial research.",
@@ -40,6 +44,7 @@ const careerHistory: CareerItem[] = [
     company: "Turing",
     location: "Palo Alto, Remote",
     period: "Nov 2024 to May 2025",
+    thread: "RLHF & Eval Harnesses",
     summary:
       "Led analytics and QA team driving process efficiency and frontier enterprise LLM alignment programs.",
     achievements: [
@@ -57,6 +62,7 @@ const careerHistory: CareerItem[] = [
     company: "5X Data",
     location: "Singapore, Remote",
     period: "Oct 2023 to Sep 2024",
+    thread: "API Metering & IAM",
     summary:
       "Spearheaded agile product engineering across data apps, usage billing, and enterprise access governance.",
     achievements: [
@@ -74,6 +80,7 @@ const careerHistory: CareerItem[] = [
     company: "Crimson AI",
     location: "Mumbai, India",
     period: "Jan 2023 to Apr 2023",
+    thread: "Local Query Latency (-40%)",
     summary:
       "Drove product discovery, roadmap, and performance engineering for AI-assisted writing tools.",
     achievements: [
@@ -90,6 +97,7 @@ const careerHistory: CareerItem[] = [
     company: "Junglee Games",
     location: "Gurugram, India",
     period: "Jun 2021 to Nov 2022",
+    thread: "Sub-60s Anomaly Streams",
     summary:
       "Delivered real-time gaming analytics, GTM funnels, and marketing automation microservices.",
     achievements: [
@@ -106,20 +114,71 @@ const careerHistory: CareerItem[] = [
     company: "BITS Pilani (Goa Campus)",
     location: "Goa, India",
     period: "Aug 2015 to May 2021",
+    thread: "Systems & Quantitative Modeling",
     summary:
       "5-Year Integrated Dual Degree: B.E. Chemical Engineering + M.Sc. Chemistry with a Minor in Accounting & Finance.",
     achievements: [
-      "Process optimization, thermodynamics, and mass transfer dynamics mapped directly into distributed data architectures: tracking state, bottlenecks, and transformations.",
+      "Studied process optimization, thermodynamics, and quantitative modeling — building the systems intuition behind how I debug throughput bottlenecks and data pipelines today.",
       "Finance Minor Capstone: Python correlation models evaluating capital investments across 15 financial institutions.",
     ],
     takeaway:
-      "Physical chemical engineering principles teach respect for immutable constraints, mass conservation, and system efficiency.",
+      "Engineering fundamentals stay constant across domains: respect hard constraints, measure bottlenecks, and cut wasted work.",
     skills: ["Chemical Engineering", "Chemistry", "Financial Modeling", "Python Analytics", "Process Dynamics"],
   },
 ];
 
+const MilestoneDetails = ({ milestone }: { milestone: CareerItem }) => (
+  <>
+    <div className="panel-header">
+      <div className="panel-role-group">
+        <span className="panel-thread-pill">{milestone.thread}</span>
+        <h3 className="panel-role">{milestone.role}</h3>
+        <div className="panel-company-row">
+          <span className="panel-company">{milestone.company}</span>
+          <span className="panel-location">
+            <MdLocationOn />
+            {milestone.location}
+          </span>
+          <span className="panel-period-tag num">{milestone.period}</span>
+        </div>
+      </div>
+    </div>
+
+    <p className="panel-summary">{milestone.summary}</p>
+
+    <div className="panel-achievements">
+      <span className="panel-subhead">Core Deliverables &amp; Impact</span>
+      <ul className="achievements-list">
+        {milestone.achievements.map((ach, idx) => (
+          <li key={idx}>
+            <MdCheckCircle className="ach-check" />
+            <span>{ach}</span>
+          </li>
+        ))}
+      </ul>
+    </div>
+
+    <div className="panel-takeaway">
+      <span className="takeaway-label">Signature Takeaway</span>
+      <p className="takeaway-text">“{milestone.takeaway}”</p>
+    </div>
+
+    <div className="panel-skills">
+      <span className="skills-label">Domains &amp; Systems</span>
+      <div className="skills-chip-row">
+        {milestone.skills.map((skill, idx) => (
+          <span className="career-skill-chip" key={idx}>
+            {skill}
+          </span>
+        ))}
+      </div>
+    </div>
+  </>
+);
+
 const Career = () => {
   const [activeId, setActiveId] = useState<string>("amber");
+  const shouldReduceMotion = useReducedMotion();
 
   const activeMilestone =
     careerHistory.find((item) => item.id === activeId) || careerHistory[0];
@@ -129,93 +188,84 @@ const Career = () => {
       <div className="section-container">
         <div className="career-header">
           <h2 className="career-title">
-            Career Flightpath: <span className="text-accent">Process to Production AI</span>
+            Career Progression: <span className="text-accent">Data to Applied AI</span>
           </h2>
           <p className="career-subtitle">
-            From BITS Pilani dual degrees to leading Data &amp; AI Products at amber. Select a milestone to inspect deliverables and architecture impact.
+            From BITS Pilani to leading Data &amp; AI Products at amber. Select a role to inspect shipped deliverables, lessons learned, and core systems.
           </p>
         </div>
 
         <div className="career-layout">
-          {/* Timeline Milestones Navigation */}
+          {/* Timeline Milestones Navigation + Mobile Inline Accordion */}
           <div className="career-timeline-nav" role="tablist" aria-label="Career Milestones">
             {careerHistory.map((item) => {
               const isActive = item.id === activeId;
               return (
-                <button
-                  key={item.id}
-                  className={`timeline-milestone-btn ${isActive ? "active-milestone" : ""}`}
-                  onClick={() => setActiveId(item.id)}
-                  data-cursor="disable"
-                  role="tab"
-                  aria-selected={isActive}
-                >
-                  <div className="milestone-indicator">
-                    <span className="milestone-dot"></span>
-                    <span className="milestone-line"></span>
-                  </div>
-
-                  <div className="milestone-meta">
-                    <div className="milestone-company-wrap">
-                      <span className="milestone-company">{item.company}</span>
-                      {item.statusBadge && (
-                        <span className="milestone-badge">{item.statusBadge}</span>
-                      )}
+                <div className={`milestone-slot ${isActive ? "is-open" : ""}`} key={item.id}>
+                  <button
+                    type="button"
+                    className={`timeline-milestone-btn ${isActive ? "active-milestone" : ""}`}
+                    onClick={() => setActiveId(item.id)}
+                    data-cursor="disable"
+                    role="tab"
+                    aria-selected={isActive}
+                    aria-expanded={isActive}
+                  >
+                    <div className="milestone-indicator">
+                      <span className="milestone-dot">
+                        {isActive && (
+                          <m.span
+                            layoutId="career-active-node"
+                            className="milestone-dot-active"
+                            transition={{ type: "spring", stiffness: 360, damping: 30 }}
+                          />
+                        )}
+                      </span>
+                      <span className="milestone-line" />
                     </div>
-                    <span className="milestone-role-short">{item.role}</span>
-                    <span className="milestone-period num">{item.period}</span>
+
+                    <div className="milestone-meta">
+                      <div className="milestone-company-wrap">
+                        <span className="milestone-company">{item.company}</span>
+                        {item.statusBadge && (
+                          <span className="milestone-badge">{item.statusBadge}</span>
+                        )}
+                      </div>
+                      <span className="milestone-role-short">{item.role}</span>
+                      <div className="milestone-bottom-meta">
+                        <span className="milestone-period num">{item.period}</span>
+                        <span className="milestone-thread-tag">{item.thread}</span>
+                      </div>
+                    </div>
+                  </button>
+
+                  {/* Mobile inline expanding details directly under tapped milestone */}
+                  <div className="milestone-mobile-accordion" aria-hidden={!isActive}>
+                    <div className="milestone-mobile-accordion-inner">
+                      <div className="mobile-panel-card">
+                        <MilestoneDetails milestone={item} />
+                      </div>
+                    </div>
                   </div>
-                </button>
+                </div>
               );
             })}
           </div>
 
-          {/* Detailed Inspector View */}
+          {/* Desktop Detailed Inspector View */}
           <div className="career-detail-panel">
             <div className="panel-inner">
-              <div className="panel-header">
-                <div className="panel-role-group">
-                  <h3 className="panel-role">{activeMilestone.role}</h3>
-                  <div className="panel-company-row">
-                    <span className="panel-company">{activeMilestone.company}</span>
-                    <span className="panel-location">
-                      <MdLocationOn />
-                      {activeMilestone.location}
-                    </span>
-                    <span className="panel-period-tag num">{activeMilestone.period}</span>
-                  </div>
-                </div>
-              </div>
-
-              <p className="panel-summary">{activeMilestone.summary}</p>
-
-              <div className="panel-achievements">
-                <span className="panel-subhead">Core Deliverables &amp; Impact</span>
-                <ul className="achievements-list">
-                  {activeMilestone.achievements.map((ach, idx) => (
-                    <li key={idx}>
-                      <MdCheckCircle className="ach-check" />
-                      <span>{ach}</span>
-                    </li>
-                  ))}
-                </ul>
-              </div>
-
-              <div className="panel-takeaway">
-                <span className="takeaway-label">Signature Takeaway</span>
-                <p className="takeaway-text">“{activeMilestone.takeaway}”</p>
-              </div>
-
-              <div className="panel-skills">
-                <span className="skills-label">Domains &amp; Systems</span>
-                <div className="skills-chip-row">
-                  {activeMilestone.skills.map((skill, idx) => (
-                    <span className="career-skill-chip" key={idx}>
-                      {skill}
-                    </span>
-                  ))}
-                </div>
-              </div>
+              <AnimatePresence mode="wait">
+                <m.div
+                  key={activeMilestone.id}
+                  initial={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: 8 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  exit={shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }}
+                  transition={{ duration: 0.18, ease: [0.22, 1, 0.36, 1] }}
+                >
+                  <MilestoneDetails milestone={activeMilestone} />
+                </m.div>
+              </AnimatePresence>
             </div>
           </div>
         </div>

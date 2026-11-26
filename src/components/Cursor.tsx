@@ -5,17 +5,20 @@ const Cursor = () => {
   const cursorRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    // Disable custom cursor on touch/mobile devices
-    if (window.matchMedia("(pointer: coarse)").matches || window.innerWidth < 900) {
+    if (typeof window === "undefined") return;
+
+    const isFinePointer = window.matchMedia("(hover: hover) and (pointer: fine)").matches;
+    const prefersReducedMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (!isFinePointer || prefersReducedMotion || window.innerWidth < 900) {
       return;
     }
 
     const cursor = cursorRef.current;
     if (!cursor) return;
 
-    let hover = false;
-    const mousePos = { x: -100, y: -100 };
-    const cursorPos = { x: -100, y: -100 };
+    let hoverLock = false;
+    const mousePos = { x: -120, y: -120 };
+    const cursorPos = { x: -120, y: -120 };
     let rafId: number | null = null;
     let isRunning = false;
 
@@ -23,8 +26,8 @@ const Cursor = () => {
       cursor.style.transform = `translate3d(${x}px, ${y}px, 0)`;
     };
 
-    function tick() {
-      if (hover) {
+    const tick = () => {
+      if (hoverLock) {
         isRunning = false;
         rafId = null;
         return;
@@ -40,20 +43,26 @@ const Cursor = () => {
         setPosition(cursorPos.x, cursorPos.y);
         rafId = requestAnimationFrame(tick);
       } else {
-        // Idle: mouse has stopped, stop RAF loop to conserve 100% CPU
         cursorPos.x = mousePos.x;
         cursorPos.y = mousePos.y;
         setPosition(cursorPos.x, cursorPos.y);
         isRunning = false;
         rafId = null;
       }
-    }
+    };
 
     const onMouseMove = (e: MouseEvent) => {
       mousePos.x = e.clientX;
       mousePos.y = e.clientY;
 
-      if (!isRunning && !hover) {
+      if (!cursor.classList.contains("cursor-visible")) {
+        cursor.classList.add("cursor-visible");
+        cursorPos.x = e.clientX;
+        cursorPos.y = e.clientY;
+        setPosition(cursorPos.x, cursorPos.y);
+      }
+
+      if (!isRunning && !hoverLock) {
         isRunning = true;
         rafId = requestAnimationFrame(tick);
       }
@@ -77,15 +86,15 @@ const Cursor = () => {
           rafId = null;
         }
         isRunning = false;
-        hover = true;
+        hoverLock = true;
         return;
       }
 
-      if (hover) {
+      if (hoverLock) {
         cursor.classList.remove("cursor-icons");
         cursor.style.removeProperty("--cursorW");
         cursor.style.removeProperty("--cursorH");
-        hover = false;
+        hoverLock = false;
         if (!isRunning) {
           isRunning = true;
           rafId = requestAnimationFrame(tick);
@@ -100,12 +109,18 @@ const Cursor = () => {
       }
     };
 
+    const handleMouseLeaveWindow = () => {
+      cursor.classList.remove("cursor-visible");
+    };
+
     window.addEventListener("mousemove", onMouseMove, { passive: true });
     document.addEventListener("mouseover", handleMouseOver, { passive: true });
+    document.addEventListener("mouseleave", handleMouseLeaveWindow, { passive: true });
 
     return () => {
       window.removeEventListener("mousemove", onMouseMove);
       document.removeEventListener("mouseover", handleMouseOver);
+      document.removeEventListener("mouseleave", handleMouseLeaveWindow);
       if (rafId !== null) {
         cancelAnimationFrame(rafId);
       }

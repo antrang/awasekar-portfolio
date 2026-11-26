@@ -2,12 +2,14 @@ import React, { useState, useMemo, useEffect, useRef, useCallback } from "react"
 import { FaGithub, FaCodeBranch } from "react-icons/fa";
 import { MdLocalFireDepartment, MdHistory, MdInfoOutline, MdTrendingUp } from "react-icons/md";
 import gitData from "../data/gitCommits.json";
+import { useInViewport } from "./hooks/useInViewport";
 import { createPipelineSequence, textToMultiLevelMatrix, PipelineMessage } from "./utils/ledMatrixFont";
+import { onPortfolioEvent, PORTFOLIO_EVENTS } from "./utils/portfolioEvents";
 import "./styles/CommitChart.css";
 
 const CountUp: React.FC<{ end: number; duration?: number; format?: boolean }> = ({
   end,
-  duration = 1000,
+  duration = 900,
   format = true,
 }) => {
   const [val, setVal] = useState(end);
@@ -70,7 +72,7 @@ interface HoveredCell {
 
 const MONTH_NAMES = [
   "Jan", "Feb", "Mar", "Apr", "May", "Jun",
-  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"
+  "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
 ];
 
 const WEEKDAY_LABELS = ["", "Mon", "", "Wed", "", "Fri", ""];
@@ -80,9 +82,14 @@ const CommitChart: React.FC = () => {
   const [pipelineIdx, setPipelineIdx] = useState(0);
   const [isLedAnimating, setIsLedAnimating] = useState(false);
 
-  const heatmapCardRef = useRef<HTMLDivElement>(null);
+  const { ref: heatmapCardRef, isInView } = useInViewport<HTMLDivElement>({
+    threshold: 0.2,
+    rootMargin: "40px 0px",
+  });
+  const scrollWrapperRef = useRef<HTMLDivElement>(null);
   const weeksContainerRef = useRef<HTMLDivElement>(null);
   const hasLedAnimatedRef = useRef(false);
+  const triggerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const activeAnimRef = useRef<{ cancel: () => void } | null>(null);
 
   const { summary, calendarDays } = gitData;
@@ -97,7 +104,6 @@ const CommitChart: React.FC = () => {
     const weekCols: (DayData | null)[][] = [];
     let currentWeek: (DayData | null)[] = [];
 
-    // Pad first week with nulls until its dayOfWeek
     if (rawDays.length > 0) {
       const firstDayOfWeek = rawDays[0].dayOfWeek;
       for (let i = 0; i < firstDayOfWeek; i++) {
@@ -132,7 +138,6 @@ const CommitChart: React.FC = () => {
       weekCols.push(currentWeek);
     }
 
-    // Determine month labels per column
     const labels: { text: string; weekIndex: number }[] = [];
     let lastLabeledMonth = -1;
     let lastLabeledWeek = -10;
@@ -144,7 +149,6 @@ const CommitChart: React.FC = () => {
       const dateObj = new Date(firstValidDay.date + "T00:00:00");
       const m = dateObj.getMonth();
 
-      // Check if any day in this week is early in the month (days 1-7)
       const hasMonthStart = col.some((d) => {
         if (!d) return false;
         const dayNum = parseInt(d.date.split("-")[2], 10);
@@ -173,29 +177,41 @@ const CommitChart: React.FC = () => {
     return { weeks: weekCols, monthLabels: labels, dayByDate: dayMap };
   }, [calendarDays]);
 
+  const inspectCellFromTarget = useCallback(
+    (targetEl: EventTarget | null) => {
+      const cellEl = (targetEl as HTMLElement | null)?.closest("[data-date]") as HTMLElement | null;
+      if (!cellEl) {
+        setHoveredCell((prev) => (prev ? null : prev));
+        return;
+      }
+
+      const date = cellEl.dataset.date;
+      const day = date ? dayByDate.get(date) : undefined;
+      if (!day) {
+        setHoveredCell((prev) => (prev ? null : prev));
+        return;
+      }
+
+      setHoveredCell((prev) => {
+        if (prev?.date === day.date) return prev;
+        return {
+          date: day.date,
+          count: day.count,
+          level: day.level,
+        };
+      });
+    },
+    [dayByDate]
+  );
+
   const handleGridMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (isLedAnimating) return;
-    const target = (e.target as HTMLElement).closest("[data-date]") as HTMLElement | null;
-    if (!target) {
-      setHoveredCell((prev) => (prev ? null : prev));
-      return;
-    }
+    inspectCellFromTarget(e.target);
+  };
 
-    const date = target.dataset.date;
-    const day = date ? dayByDate.get(date) : undefined;
-    if (!day) {
-      setHoveredCell((prev) => (prev ? null : prev));
-      return;
-    }
-
-    setHoveredCell((prev) => {
-      if (prev?.date === day.date) return prev;
-      return {
-        date: day.date,
-        count: day.count,
-        level: day.level,
-      };
-    });
+  const handleGridClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (isLedAnimating) return;
+    inspectCellFromTarget(e.target);
   };
 
   const handleGridMouseLeave = () => {
@@ -219,8 +235,7 @@ const CommitChart: React.FC = () => {
 
   const runLedAnimation = useCallback(
     (msg: PipelineMessage, onFinish?: () => void) => {
-      if (!weeksContainerRef.current) return;
-      if (typeof window === "undefined") return;
+      if (!weeksContainerRef.current || typeof window === "undefined") return;
 
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
         if (onFinish) onFinish();
@@ -242,6 +257,55 @@ const CommitChart: React.FC = () => {
       const textWidth = textMatrix.length;
       const targetX = Math.max(0, Math.floor((numCols - textWidth) / 2));
 
+      // Auto-center scroll wrapper on narrow mobile screens so LED words are fully framed
+      const scroller = scrollWrapperRef.current;
+      if (scroller && scroller.scrollWidth > scroller.clientWidth) {
+        const cellPitch = 15;
+        const wordCenterPx = (targetX + textWidth / 2) * cellPitch + 32;
+        const scrollLeft = Math.max(0, wordCenterPx - scroller.clientWidth / 2);
+        scroller.scrollTo({ left: scrollLeft, behavior: "smooth" });
+      }
+
+      // Pre-cache matrix cell elements and track previous class strings to avoid redundant DOM writes
+      const cellGrid: (HTMLElement | null)[][] = [];
+      const prevClassGrid: string[][] = [];
+      for (let c = 0; c < numCols; c++) {
+        const colEl = colElements[c];
+        const colCells: (HTMLElement | null)[] = [];
+        const colClasses: string[] = [];
+        const children = colEl?.children;
+        for (let r = 0; r < 7; r++) {
+          const cell = children?.[r] as HTMLElement | undefined;
+          if (!cell || cell.classList.contains("empty")) {
+            colCells.push(null);
+            colClasses.push("");
+          } else {
+            colCells.push(cell);
+            colClasses.push(cell.className);
+          }
+        }
+        cellGrid.push(colCells);
+        prevClassGrid.push(colClasses);
+      }
+
+      const setCellClass = (c: number, r: number, nextClass: string) => {
+        const cell = cellGrid[c]?.[r];
+        if (!cell) return;
+        if (prevClassGrid[c][r] !== nextClass) {
+          prevClassGrid[c][r] = nextClass;
+          cell.className = nextClass;
+        }
+      };
+
+      const restoreActualLevels = () => {
+        for (let c = 0; c < numCols; c++) {
+          for (let r = 0; r < 7; r++) {
+            const actualLvl = weeks[c]?.[r]?.level ?? 0;
+            setCellClass(c, r, `calendar-cell level-${actualLvl}`);
+          }
+        }
+      };
+
       let animLoopRafId: number | null = null;
       let timeoutId: ReturnType<typeof setTimeout> | null = null;
       let cancelled = false;
@@ -254,50 +318,34 @@ const CommitChart: React.FC = () => {
         "led-shimmer-violet",
       ];
 
-      // Helper to render static text at targetX with visibility toggle
       const renderTextFrame = (visible: boolean) => {
         for (let c = 0; c < numCols; c++) {
-          const colEl = colElements[c];
-          if (!colEl) continue;
-          const cellEls = colEl.children;
           const textCol = c - targetX;
-
           for (let r = 0; r < 7; r++) {
-            const cell = cellEls[r] as HTMLElement | undefined;
-            if (!cell || cell.classList.contains("empty")) continue;
-
             let lvl = 0;
             if (visible && textCol >= 0 && textCol < textWidth) {
               lvl = textMatrix[textCol][r] || 0;
             }
-            cell.className = `calendar-cell led-lvl-${lvl}`;
+            setCellClass(c, r, `calendar-cell led-lvl-${lvl}`);
           }
         }
       };
 
-      // Helper to render sweep wavefront at column s (0 to numCols)
       const renderSweepFrame = (sweepCol: number) => {
         for (let c = 0; c < numCols; c++) {
-          const colEl = colElements[c];
-          if (!colEl) continue;
-          const cellEls = colEl.children;
-
           for (let r = 0; r < 7; r++) {
-            const cell = cellEls[r] as HTMLElement | undefined;
-            if (!cell || cell.classList.contains("empty")) continue;
-
             if (c === sweepCol) {
-              cell.className = "calendar-cell led-sweep";
+              setCellClass(c, r, "calendar-cell led-sweep");
             } else if (c < sweepCol) {
               const actualLvl = weeks[c]?.[r]?.level ?? 0;
-              cell.className = `calendar-cell level-${actualLvl}`;
+              setCellClass(c, r, `calendar-cell level-${actualLvl}`);
             } else {
               const textCol = c - targetX;
               let lvl = 0;
               if (textCol >= 0 && textCol < textWidth) {
                 lvl = textMatrix[textCol][r] || 0;
               }
-              cell.className = `calendar-cell led-lvl-${lvl}`;
+              setCellClass(c, r, `calendar-cell led-lvl-${lvl}`);
             }
           }
         }
@@ -317,19 +365,7 @@ const CommitChart: React.FC = () => {
             sweepCol++;
 
             if (sweepCol > numCols + 1) {
-              // Completed! Restore all actual levels
-              for (let c = 0; c < numCols; c++) {
-                const colEl = colElements[c];
-                if (!colEl) continue;
-                const cellEls = colEl.children;
-                for (let r = 0; r < 7; r++) {
-                  const cell = cellEls[r] as HTMLElement | undefined;
-                  if (!cell || cell.classList.contains("empty")) continue;
-                  const actualLvl = weeks[c]?.[r]?.level ?? 0;
-                  cell.className = `calendar-cell level-${actualLvl}`;
-                }
-              }
-
+              restoreActualLevels();
               container.classList.remove("led-animating");
               setIsLedAnimating(false);
               activeAnimRef.current = null;
@@ -344,7 +380,6 @@ const CommitChart: React.FC = () => {
         animLoopRafId = requestAnimationFrame(sweepLoop);
       };
 
-      // Helper to lock the final word for holdMs, then sweep
       const lockAndSweep = (holdMs = 650) => {
         if (cancelled) return;
         renderTextFrame(true);
@@ -354,37 +389,29 @@ const CommitChart: React.FC = () => {
         }, holdMs);
       };
 
-      // --- 1. BLINK & SHIMMER FX (for $ git push ➔ GIT PUSH) ---
+      // 1. BLINK & SHIMMER FX ($ git push -> GIT PUSH)
       const runBlinkShimmer = () => {
         const renderShimmerFrame = () => {
           for (let c = 0; c < numCols; c++) {
-            const colEl = colElements[c];
-            if (!colEl) continue;
-            const cellEls = colEl.children;
             const textCol = c - targetX;
-
             for (let r = 0; r < 7; r++) {
-              const cell = cellEls[r] as HTMLElement | undefined;
-              if (!cell || cell.classList.contains("empty")) continue;
-
               let lvl = 0;
               if (textCol >= 0 && textCol < textWidth) {
                 lvl = textMatrix[textCol][r] || 0;
               }
-
               if (lvl > 0) {
                 if (Math.random() < 0.18) {
                   const randColor = SHIMMER_CLASSES[Math.floor(Math.random() * SHIMMER_CLASSES.length)];
-                  cell.className = `calendar-cell ${randColor}`;
+                  setCellClass(c, r, `calendar-cell ${randColor}`);
                 } else {
-                  cell.className = `calendar-cell led-lvl-${lvl}`;
+                  setCellClass(c, r, `calendar-cell led-lvl-${lvl}`);
                 }
               } else {
-                if (Math.random() < 0.015) {
-                  cell.className = "calendar-cell led-ambient-spark";
-                } else {
-                  cell.className = "calendar-cell led-lvl-0";
-                }
+                setCellClass(
+                  c,
+                  r,
+                  Math.random() < 0.015 ? "calendar-cell led-ambient-spark" : "calendar-cell led-lvl-0"
+                );
               }
             }
           }
@@ -406,10 +433,10 @@ const CommitChart: React.FC = () => {
         };
 
         const blinkSteps: [{ mode: "shimmer" | "off" }, number][] = [
-          [{ mode: "shimmer" }, 500],
-          [{ mode: "off" }, 450],
-          [{ mode: "shimmer" }, 500],
-          [{ mode: "off" }, 450],
+          [{ mode: "shimmer" }, 460],
+          [{ mode: "off" }, 340],
+          [{ mode: "shimmer" }, 460],
+          [{ mode: "off" }, 340],
         ];
 
         let stepIdx = 0;
@@ -428,17 +455,17 @@ const CommitChart: React.FC = () => {
             timeoutId = setTimeout(nextBlink, dur);
           } else {
             isShimmering = false;
-            lockAndSweep(700);
+            lockAndSweep(650);
           }
         };
 
         nextBlink();
       };
 
-      // --- 2. SONAR RADAR PULSE FX (for $ git status ➔ ALL GREEN) ---
+      // 2. SONAR RADAR PULSE FX ($ git status -> ALL GREEN)
       const runSonarPulse = () => {
         const startTime = performance.now();
-        const duration = 1500; // 1.5s sweep
+        const duration = 1450;
         const centerX = 26;
         const centerY = 3;
         const maxRadius = 38;
@@ -450,15 +477,8 @@ const CommitChart: React.FC = () => {
           const currentRadius = progress * maxRadius;
 
           for (let c = 0; c < numCols; c++) {
-            const colEl = colElements[c];
-            if (!colEl) continue;
-            const cellEls = colEl.children;
             const textCol = c - targetX;
-
             for (let r = 0; r < 7; r++) {
-              const cell = cellEls[r] as HTMLElement | undefined;
-              if (!cell || cell.classList.contains("empty")) continue;
-
               const dist = Math.sqrt(Math.pow(c - centerX, 2) + Math.pow((r - centerY) * 2.2, 2));
               const onWave = Math.abs(dist - currentRadius) < 1.8;
 
@@ -468,19 +488,17 @@ const CommitChart: React.FC = () => {
               }
 
               if (onWave) {
-                cell.className = "calendar-cell radar-ping";
+                setCellClass(c, r, "calendar-cell radar-ping");
               } else if (dist < currentRadius) {
-                // Wave has swept past this cell: if it belongs to ALL GREEN, stay lit in emerald!
                 if (targetLvl > 0) {
-                  cell.className = "calendar-cell led-shimmer-emerald";
+                  setCellClass(c, r, "calendar-cell led-shimmer-emerald");
                 } else if (dist > currentRadius - 3.5) {
-                  // Soft trailing phosphor falloff
-                  cell.className = "calendar-cell led-lvl-1";
+                  setCellClass(c, r, "calendar-cell led-lvl-1");
                 } else {
-                  cell.className = "calendar-cell led-lvl-0";
+                  setCellClass(c, r, "calendar-cell led-lvl-0");
                 }
               } else {
-                cell.className = "calendar-cell led-lvl-0";
+                setCellClass(c, r, "calendar-cell led-lvl-0");
               }
             }
           }
@@ -495,10 +513,10 @@ const CommitChart: React.FC = () => {
         animLoopRafId = requestAnimationFrame(radarLoop);
       };
 
-      // --- 3. QUANTUM DECRYPTION SCRAMBLE FX (for $ git blame ➔ ANTRANG) ---
+      // 3. QUANTUM DECRYPTION SCRAMBLE FX ($ git blame -> ANTRANG)
       const runDecryption = () => {
         const startTime = performance.now();
-        const duration = 1500;
+        const duration = 1450;
         let lastScramble = performance.now();
         const scrambleInterval = 45;
 
@@ -506,45 +524,40 @@ const CommitChart: React.FC = () => {
           if (cancelled) return;
           const elapsed = now - startTime;
           const progress = Math.min(elapsed / duration, 1);
-          // Columns lock in sequentially
           const lockedColumnsCount = Math.floor(progress * (textWidth + 2));
 
           if (now - lastScramble >= scrambleInterval) {
             lastScramble = now;
-
             for (let c = 0; c < numCols; c++) {
-              const colEl = colElements[c];
-              if (!colEl) continue;
-              const cellEls = colEl.children;
               const textCol = c - targetX;
-
               for (let r = 0; r < 7; r++) {
-                const cell = cellEls[r] as HTMLElement | undefined;
-                if (!cell || cell.classList.contains("empty")) continue;
-
                 if (textCol >= 0 && textCol < textWidth) {
                   const targetLvl = textMatrix[textCol][r] || 0;
                   if (textCol < lockedColumnsCount) {
                     if (targetLvl > 0) {
-                      cell.className = textCol === lockedColumnsCount - 1
-                        ? "calendar-cell decrypt-locked"
-                        : `calendar-cell led-lvl-${targetLvl}`;
+                      setCellClass(
+                        c,
+                        r,
+                        textCol === lockedColumnsCount - 1
+                          ? "calendar-cell decrypt-locked"
+                          : `calendar-cell led-lvl-${targetLvl}`
+                      );
                     } else {
-                      cell.className = "calendar-cell led-lvl-0";
+                      setCellClass(c, r, "calendar-cell led-lvl-0");
                     }
                   } else {
-                    if (Math.random() < 0.45) {
-                      cell.className = "calendar-cell decrypt-scramble";
-                    } else {
-                      cell.className = "calendar-cell led-lvl-0";
-                    }
+                    setCellClass(
+                      c,
+                      r,
+                      Math.random() < 0.45 ? "calendar-cell decrypt-scramble" : "calendar-cell led-lvl-0"
+                    );
                   }
                 } else {
-                  if (Math.random() < 0.02) {
-                    cell.className = "calendar-cell led-ambient-spark";
-                  } else {
-                    cell.className = "calendar-cell led-lvl-0";
-                  }
+                  setCellClass(
+                    c,
+                    r,
+                    Math.random() < 0.02 ? "calendar-cell led-ambient-spark" : "calendar-cell led-lvl-0"
+                  );
                 }
               }
             }
@@ -560,58 +573,42 @@ const CommitChart: React.FC = () => {
         animLoopRafId = requestAnimationFrame(decryptLoop);
       };
 
-      // --- 4. 3D ISOMETRIC MESH WAVE FX (for $ git diff ➔ +count -0) ---
+      // 4. 3D ISOMETRIC MESH WAVE FX ($ git diff -> +count -0)
       const run3dMesh = () => {
         const startTime = performance.now();
-        const duration = 1600;
+        const duration = 1550;
 
         const meshLoop = (now: number) => {
           if (cancelled) return;
           const elapsed = now - startTime;
           const progress = Math.min(elapsed / duration, 1);
           const t = elapsed * 0.007;
-
-          // Convergence morph factor: starts at 900ms, completes by 1400ms
-          const morphProgress = Math.max(0, Math.min(1, (elapsed - 900) / 500));
+          const morphProgress = Math.max(0, Math.min(1, (elapsed - 850) / 500));
           const waveAmplitude = 1 - morphProgress;
 
           for (let c = 0; c < numCols; c++) {
-            const colEl = colElements[c];
-            if (!colEl) continue;
-            const cellEls = colEl.children;
             const textCol = c - targetX;
-
             for (let r = 0; r < 7; r++) {
-              const cell = cellEls[r] as HTMLElement | undefined;
-              if (!cell || cell.classList.contains("empty")) continue;
-
               let targetLvl = 0;
               if (textCol >= 0 && textCol < textWidth) {
                 targetLvl = textMatrix[textCol][r] || 0;
               }
 
               if (morphProgress >= 0.95 && targetLvl > 0) {
-                // Fully morphed into crisp text
-                cell.className = `calendar-cell led-lvl-${targetLvl}`;
+                setCellClass(c, r, `calendar-cell led-lvl-${targetLvl}`);
               } else if (morphProgress > 0 && targetLvl > 0 && Math.random() < morphProgress * 1.1) {
-                // Elevating text diode out of the wave
-                cell.className = "calendar-cell mesh-crest";
+                setCellClass(c, r, "calendar-cell mesh-crest");
               } else {
-                // Continuous 3D wave field with dampening amplitude
-                const z = (Math.sin(c * 0.18 - t * 3.5) * Math.cos(r * 0.55 - t * 1.8) +
-                  0.35 * Math.sin((c + r) * 0.25 - t * 2.8)) * waveAmplitude;
+                const z =
+                  (Math.sin(c * 0.18 - t * 3.5) * Math.cos(r * 0.55 - t * 1.8) +
+                    0.35 * Math.sin((c + r) * 0.25 - t * 2.8)) *
+                  waveAmplitude;
 
-                if (z > 0.5) {
-                  cell.className = "calendar-cell mesh-crest";
-                } else if (z > 0.15) {
-                  cell.className = "calendar-cell led-lvl-3";
-                } else if (z > -0.15) {
-                  cell.className = "calendar-cell led-lvl-2";
-                } else if (z > -0.45) {
-                  cell.className = "calendar-cell led-lvl-1";
-                } else {
-                  cell.className = "calendar-cell mesh-trough";
-                }
+                if (z > 0.5) setCellClass(c, r, "calendar-cell mesh-crest");
+                else if (z > 0.15) setCellClass(c, r, "calendar-cell led-lvl-3");
+                else if (z > -0.15) setCellClass(c, r, "calendar-cell led-lvl-2");
+                else if (z > -0.45) setCellClass(c, r, "calendar-cell led-lvl-1");
+                else setCellClass(c, r, "calendar-cell mesh-trough");
               }
             }
           }
@@ -619,17 +616,17 @@ const CommitChart: React.FC = () => {
           if (progress < 1) {
             animLoopRafId = requestAnimationFrame(meshLoop);
           } else {
-            lockAndSweep(700);
+            lockAndSweep(650);
           }
         };
 
         animLoopRafId = requestAnimationFrame(meshLoop);
       };
 
-      // --- 5. MATRIX DIGITAL RAIN FX (for $ git merge ➔ MAINLINE) ---
+      // 5. MATRIX DIGITAL RAIN FX ($ git merge -> MAINLINE)
       const runMatrixRain = () => {
         const startTime = performance.now();
-        const duration = 1600;
+        const duration = 1550;
         const rainCols = Array.from({ length: 18 }, () => ({
           col: Math.floor(Math.random() * numCols),
           head: Math.random() * -6,
@@ -643,13 +640,10 @@ const CommitChart: React.FC = () => {
           if (cancelled) return;
           const elapsed = now - startTime;
           const progress = Math.min(elapsed / duration, 1);
-
-          // Progressive crystallization factor: from t=750ms to 1350ms
-          const crystalProgress = Math.max(0, Math.min(1, (elapsed - 750) / 600));
+          const crystalProgress = Math.max(0, Math.min(1, (elapsed - 700) / 600));
 
           if (now - lastTick >= rainInterval) {
             lastTick = now;
-
             for (const drop of rainCols) {
               drop.head += drop.speed;
               if (drop.head > 12) {
@@ -659,43 +653,28 @@ const CommitChart: React.FC = () => {
             }
 
             for (let c = 0; c < numCols; c++) {
-              const colEl = colElements[c];
-              if (!colEl) continue;
-              const cellEls = colEl.children;
               const activeDrop = rainCols.find((d) => d.col === c);
               const textCol = c - targetX;
-
               for (let r = 0; r < 7; r++) {
-                const cell = cellEls[r] as HTMLElement | undefined;
-                if (!cell || cell.classList.contains("empty")) continue;
-
                 let targetLvl = 0;
                 if (textCol >= 0 && textCol < textWidth) {
                   targetLvl = textMatrix[textCol][r] || 0;
                 }
 
-                // If in crystallization phase and cell is a letter diode
                 const isCrystallized = targetLvl > 0 && Math.random() < crystalProgress * 1.2;
-
                 if (isCrystallized) {
-                  cell.className = "calendar-cell led-shimmer-emerald";
+                  setCellClass(c, r, "calendar-cell led-shimmer-emerald");
                 } else if (activeDrop && crystalProgress < 0.95) {
                   const distFromHead = Math.floor(activeDrop.head) - r;
-                  if (distFromHead === 0) {
-                    cell.className = "calendar-cell matrix-drop-head";
-                  } else if (distFromHead === 1) {
-                    cell.className = "calendar-cell matrix-drop-trail";
-                  } else if (distFromHead === 2) {
-                    cell.className = "calendar-cell led-lvl-2";
-                  } else if (distFromHead === 3) {
-                    cell.className = "calendar-cell led-lvl-1";
-                  } else {
-                    cell.className = "calendar-cell led-lvl-0";
-                  }
+                  if (distFromHead === 0) setCellClass(c, r, "calendar-cell matrix-drop-head");
+                  else if (distFromHead === 1) setCellClass(c, r, "calendar-cell matrix-drop-trail");
+                  else if (distFromHead === 2) setCellClass(c, r, "calendar-cell led-lvl-2");
+                  else if (distFromHead === 3) setCellClass(c, r, "calendar-cell led-lvl-1");
+                  else setCellClass(c, r, "calendar-cell led-lvl-0");
                 } else if (targetLvl > 0 && crystalProgress >= 0.9) {
-                  cell.className = "calendar-cell led-shimmer-emerald";
+                  setCellClass(c, r, "calendar-cell led-shimmer-emerald");
                 } else {
-                  cell.className = "calendar-cell led-lvl-0";
+                  setCellClass(c, r, "calendar-cell led-lvl-0");
                 }
               }
             }
@@ -711,14 +690,13 @@ const CommitChart: React.FC = () => {
         animLoopRafId = requestAnimationFrame(rainLoop);
       };
 
-      // --- 6. AUDIO DSP SPECTRUM EQUALIZER FX (for $ git stats ➔ VELOCITY) ---
+      // 6. AUDIO DSP SPECTRUM EQUALIZER FX ($ git stats -> VELOCITY)
       const runAudioEq = () => {
         const startTime = performance.now();
-        const duration = 1600;
+        const duration = 1550;
         let lastEqTick = performance.now();
         const eqInterval = 35;
 
-        // Compute row span for each column of target word
         const colTargetSpans: number[] = [];
         for (let c = 0; c < numCols; c++) {
           const textCol = c - targetX;
@@ -738,20 +716,15 @@ const CommitChart: React.FC = () => {
           const elapsed = now - startTime;
           const progress = Math.min(elapsed / duration, 1);
           const t = elapsed * 0.007;
-
-          // Convergence morph factor from t=950ms to 1400ms
-          const morphProgress = Math.max(0, Math.min(1, (elapsed - 950) / 450));
+          const morphProgress = Math.max(0, Math.min(1, (elapsed - 900) / 450));
 
           if (now - lastEqTick >= eqInterval) {
             lastEqTick = now;
 
             for (let c = 0; c < numCols; c++) {
-              const colEl = colElements[c];
-              if (!colEl) continue;
-              const cellEls = colEl.children;
               const textCol = c - targetX;
-
-              const rawEqHeight = 3.8 +
+              const rawEqHeight =
+                3.8 +
                 2.6 * Math.sin(c * 0.35 + t * 4.2) * Math.cos(t * 2.8) +
                 (Math.random() - 0.5) * 1.2;
               const targetH = colTargetSpans[c] || 0;
@@ -761,32 +734,29 @@ const CommitChart: React.FC = () => {
               const h = Math.max(0, Math.min(7, blendedHeight));
 
               for (let r = 0; r < 7; r++) {
-                const cell = cellEls[r] as HTMLElement | undefined;
-                if (!cell || cell.classList.contains("empty")) continue;
-
                 let targetLvl = 0;
                 if (textCol >= 0 && textCol < textWidth) {
                   targetLvl = textMatrix[textCol][r] || 0;
                 }
 
                 if (morphProgress > 0.85 && targetLvl > 0) {
-                  cell.className = `calendar-cell led-lvl-${targetLvl}`;
+                  setCellClass(c, r, `calendar-cell led-lvl-${targetLvl}`);
                 } else if (morphProgress > 0.85) {
-                  cell.className = "calendar-cell led-lvl-0";
+                  setCellClass(c, r, "calendar-cell led-lvl-0");
                 } else {
                   const rowFromBottom = 6 - r;
                   if (rowFromBottom < h) {
                     if (rowFromBottom === h - 1 && h >= 5) {
-                      cell.className = "calendar-cell eq-peak";
+                      setCellClass(c, r, "calendar-cell eq-peak");
                     } else if (rowFromBottom >= 4) {
-                      cell.className = "calendar-cell eq-high";
+                      setCellClass(c, r, "calendar-cell eq-high");
                     } else if (rowFromBottom >= 2) {
-                      cell.className = "calendar-cell eq-mid";
+                      setCellClass(c, r, "calendar-cell eq-mid");
                     } else {
-                      cell.className = "calendar-cell eq-low";
+                      setCellClass(c, r, "calendar-cell eq-low");
                     }
                   } else {
-                    cell.className = "calendar-cell led-lvl-0";
+                    setCellClass(c, r, "calendar-cell led-lvl-0");
                   }
                 }
               }
@@ -803,7 +773,6 @@ const CommitChart: React.FC = () => {
         animLoopRafId = requestAnimationFrame(eqLoop);
       };
 
-      // Dispatch the assigned FX
       switch (msg.fxType) {
         case "sonar-pulse":
           runSonarPulse();
@@ -832,17 +801,7 @@ const CommitChart: React.FC = () => {
           if (animLoopRafId) cancelAnimationFrame(animLoopRafId);
           if (timeoutId) clearTimeout(timeoutId);
           container.classList.remove("led-animating");
-          for (let c = 0; c < numCols; c++) {
-            const colEl = colElements[c];
-            if (!colEl) continue;
-            const cellEls = colEl.children;
-            for (let r = 0; r < 7; r++) {
-              const cell = cellEls[r] as HTMLElement | undefined;
-              if (!cell || cell.classList.contains("empty")) continue;
-              const actualLvl = weeks[c]?.[r]?.level ?? 0;
-              cell.className = `calendar-cell level-${actualLvl}`;
-            }
-          }
+          restoreActualLevels();
           setIsLedAnimating(false);
         },
       };
@@ -850,33 +809,49 @@ const CommitChart: React.FC = () => {
     [weeks]
   );
 
+  // Trigger initial GIT PUSH once in viewport; cancel active animation if scrolled off-screen
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    const card = heatmapCardRef.current;
-    if (!card) return;
+    if (isInView && !hasLedAnimatedRef.current) {
+      hasLedAnimatedRef.current = true;
+      runLedAnimation(pipelineSequence[0], () => {
+        setPipelineIdx(1);
+      });
+    } else if (!isInView && activeAnimRef.current) {
+      activeAnimRef.current.cancel();
+      activeAnimRef.current = null;
+    }
+  }, [isInView, runLedAnimation, pipelineSequence]);
 
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting && !hasLedAnimatedRef.current) {
-          hasLedAnimatedRef.current = true;
-          // Trigger initial "GIT PUSH"
-          runLedAnimation(pipelineSequence[0], () => {
-            setPipelineIdx(1);
-          });
-        }
-      },
-      { threshold: 0.25 }
-    );
-
-    observer.observe(card);
+  // Listen for CommandConsole direct LED triggers
+  useEffect(() => {
+    const offTriggerLed = onPortfolioEvent(PORTFOLIO_EVENTS.TRIGGER_LED, (detail) => {
+      if (!detail?.cmdLabel) return;
+      const idx = pipelineSequence.findIndex((m) => m.cmdLabel === detail.cmdLabel);
+      if (idx === -1) return;
+      // Prevent initial viewport-entry GIT PUSH from cancelling an explicit CommandConsole trigger
+      hasLedAnimatedRef.current = true;
+      if (triggerTimerRef.current) clearTimeout(triggerTimerRef.current);
+      const nextIdx = (idx + 1) % pipelineSequence.length;
+      triggerTimerRef.current = setTimeout(() => {
+        triggerTimerRef.current = null;
+        runLedAnimation(pipelineSequence[idx], () => {
+          setPipelineIdx(nextIdx);
+        });
+      }, 120);
+    });
 
     return () => {
-      observer.disconnect();
+      offTriggerLed();
+      if (triggerTimerRef.current) {
+        clearTimeout(triggerTimerRef.current);
+        triggerTimerRef.current = null;
+      }
       if (activeAnimRef.current) {
         activeAnimRef.current.cancel();
+        activeAnimRef.current = null;
       }
     };
-  }, [runLedAnimation, pipelineSequence]);
+  }, [pipelineSequence, runLedAnimation]);
 
   const handleDispatchNext = () => {
     if (isLedAnimating) return;
@@ -887,33 +862,35 @@ const CommitChart: React.FC = () => {
     });
   };
 
-  const content = (
-    <>
-      <div className="commit-header">
-        <div className="commit-header-left">
-          <h2 className="commit-title">
-            Engineering Velocity &amp; <span className="text-accent">Commit Graph</span>
-          </h2>
-          <p className="commit-subtitle">
-            Aggregated git activity and contribution velocity across production projects, capturing <strong>{summary.totalCommits.toLocaleString()} commits</strong>.
-          </p>
+  return (
+    <section className="commit-section" id="telemetry">
+      <div className="section-container">
+        <span id="commits" className="sr-only" aria-hidden="true" />
+        <div className="commit-header">
+          <div className="commit-header-left">
+            <h2 className="commit-title">
+              Engineering Velocity &amp; <span className="text-accent">Commit Graph</span>
+            </h2>
+            <p className="commit-subtitle">
+              Deduplicated git activity across {summary.totalRepos || 21} production and personal repositories —{" "}
+              <strong>{summary.totalCommits.toLocaleString()} commits</strong> in the last 12 months.
+            </p>
+          </div>
+
+          <div className="github-profile-link">
+            <a
+              href="https://github.com/antrang"
+              target="_blank"
+              rel="noreferrer"
+              className="github-btn"
+              data-cursor="disable"
+            >
+              <FaGithub />
+              <span>github.com/antrang</span>
+            </a>
+          </div>
         </div>
 
-        <div className="github-profile-link">
-          <a
-            href="https://github.com/antrang"
-            target="_blank"
-            rel="noreferrer"
-            className="github-btn"
-            data-cursor="disable"
-          >
-            <FaGithub />
-            <span>github.com/antrang</span>
-          </a>
-        </div>
-      </div>
-
-        {/* Telemetry Metric KPI Cards */}
         <div className="commit-kpi-grid">
           <div className="commit-kpi-card">
             <div className="kpi-icon-wrap">
@@ -956,11 +933,12 @@ const CommitChart: React.FC = () => {
           </div>
         </div>
 
-        {/* GitHub 52-Week Contribution Calendar Box */}
         <div className="commit-heatmap-card" ref={heatmapCardRef}>
           <div className="heatmap-header">
             <div className="heatmap-summary">
-              <span><strong>{summary.totalCommits.toLocaleString()} commits</strong> in the last 12 months</span>
+              <span>
+                <strong>{summary.totalCommits.toLocaleString()} commits</strong> in the last 12 months
+              </span>
               <span className="heatmap-summary-sep">·</span>
               <span className="heatmap-peak-badge">
                 Peak: <strong>{summary.busiestDay.count}/day</strong> ({summary.busiestDay.date})
@@ -981,7 +959,6 @@ const CommitChart: React.FC = () => {
               </button>
             </div>
 
-            {/* Static Telemetry Inspector Badge */}
             <div
               className={`heatmap-status-badge ${hoveredCell ? "active" : "idle"}`}
               aria-live="polite"
@@ -990,7 +967,8 @@ const CommitChart: React.FC = () => {
                 <>
                   <span className={`status-indicator level-${hoveredCell.level}`} />
                   <span className="status-commits">
-                    <strong>{hoveredCell.count}</strong> {hoveredCell.count === 1 ? "commit" : "commits"}
+                    <strong>{hoveredCell.count}</strong>{" "}
+                    {hoveredCell.count === 1 ? "commit" : "commits"}
                   </span>
                   <span className="status-divider">·</span>
                   <span className="status-date">{formatDisplayDate(hoveredCell.date)}</span>
@@ -998,17 +976,16 @@ const CommitChart: React.FC = () => {
               ) : (
                 <>
                   <span className="status-indicator idle-dot" />
-                  <span className="status-idle-text">Hover a day to inspect activity</span>
+                  <span className="status-idle-text">Hover or tap a day to inspect</span>
                 </>
               )}
             </div>
           </div>
 
-          <div className="heatmap-scroll-wrapper">
+          <div className="heatmap-scroll-wrapper" ref={scrollWrapperRef}>
             <div className="heatmap-grid-container">
-              {/* Month Header Row */}
               <div className="heatmap-months-row">
-                <div className="weekday-spacer"></div>
+                <div className="weekday-spacer" />
                 <div className="months-track">
                   {monthLabels.map((lbl, idx) => (
                     <span
@@ -1024,9 +1001,7 @@ const CommitChart: React.FC = () => {
                 </div>
               </div>
 
-              {/* Main Grid with Days of Week + 53 Week Columns */}
               <div className="heatmap-body">
-                {/* Weekday indicators */}
                 <div className="weekday-labels">
                   {WEEKDAY_LABELS.map((label, idx) => (
                     <span key={idx} className="weekday-tag">
@@ -1035,11 +1010,11 @@ const CommitChart: React.FC = () => {
                   ))}
                 </div>
 
-                {/* 53 Columns */}
                 <div
                   ref={weeksContainerRef}
                   className="weeks-container"
                   onMouseMove={handleGridMouseMove}
+                  onClick={handleGridClick}
                   onMouseLeave={handleGridMouseLeave}
                 >
                   {weeks.map((week, wIdx) => (
@@ -1066,20 +1041,18 @@ const CommitChart: React.FC = () => {
             </div>
           </div>
 
-          {/* Heatmap Footer Legend Bar */}
           <div className="heatmap-grid-footer">
             <div className="heatmap-legend">
               <span className="legend-label">Less</span>
-              <span className="legend-cell level-0"></span>
-              <span className="legend-cell level-1"></span>
-              <span className="legend-cell level-2"></span>
-              <span className="legend-cell level-3"></span>
-              <span className="legend-cell level-4"></span>
+              <span className="legend-cell level-0" />
+              <span className="legend-cell level-1" />
+              <span className="legend-cell level-2" />
+              <span className="legend-cell level-3" />
+              <span className="legend-cell level-4" />
               <span className="legend-label">More</span>
             </div>
           </div>
 
-          {/* Multi-Profile Distribution Disclaimer Note */}
           <div className="heatmap-footer-note">
             <MdInfoOutline className="note-icon" />
             <span className="note-text">
@@ -1087,14 +1060,6 @@ const CommitChart: React.FC = () => {
             </span>
           </div>
         </div>
-    </>
-  );
-
-  return (
-    <section className="commit-section" id="telemetry">
-      <div className="section-container">
-        <span id="commits" className="sr-only" aria-hidden="true" />
-        {content}
       </div>
     </section>
   );
